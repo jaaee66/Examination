@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Dream Villa VR Experience</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/aframe/1.4.2/aframe.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { overflow: hidden; background: #000; }
+    #ui-overlay {
+      position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+      background: rgba(0,0,0,0.7); color: #f0e6d3; padding: 10px 24px;
+      border-radius: 30px; font-family: 'Georgia', serif; font-size: 13px;
+      letter-spacing: 1.5px; z-index: 999; pointer-events: none;
+      border: 1px solid rgba(255,220,150,0.35);
+      backdrop-filter: blur(6px);
+    }
+    #room-label {
+      position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+      background: rgba(0,0,0,0.6); color: #ffd699; padding: 9px 26px;
+      border-radius: 22px; font-family: 'Georgia', serif; font-size: 16px;
+      letter-spacing: 2.5px; z-index: 999; pointer-events: none;
+      transition: opacity 0.5s ease; border: 1px solid rgba(255,200,100,0.3);
+      backdrop-filter: blur(4px);
+    }
+    #compass {
+      position: fixed; top: 20px; right: 20px;
+      background: rgba(0,0,0,0.6); color: #ffd699;
+      padding: 8px 14px; border-radius: 12px; font-family: 'Georgia', serif;
+      font-size: 12px; z-index: 999; pointer-events: none;
+      border: 1px solid rgba(255,200,100,0.25);
+    }
+  </style>
+</head>
+<body>
+  <div id="ui-overlay">🏠 DREAM VILLA VR &nbsp;|&nbsp; WASD to Move &nbsp;|&nbsp; Mouse to Look &nbsp;|&nbsp; Click to Lock Cursor</div>
+  <div id="room-label">🌅 Arrival — Front Drive</div>
+  <div id="compass">🧭 Exploring...</div>
+
+<a-scene
+  fog="type: exponential; color: #c0d8f0; density: 0.008"
+  renderer="antialias: true; colorManagement: true; physicallyCorrectLights: true"
+  shadow="type: pcfsoft"
+  background="color: #87CEEB">
+
+  <!-- ═══════════ ASSETS ═══════════ -->
+  <a-assets>
+    <canvas id="water-canvas" width="256" height="256"></canvas>
+  </a-assets>
+
+  <!-- ═══════════ SKY ═══════════ -->
+  <a-sky color="#87CEEB"></a-sky>
+
+  <!-- ═══════════ GLOBAL LIGHTING ═══════════ -->
+  <a-light type="directional" color="#fff8e8" intensity="1.3"
+    position="30 45 -20" cast-shadow="true"
+    shadow-camera-left="-80" shadow-camera-right="80"
+    shadow-camera-top="80" shadow-camera-bottom="-80"
+    shadow-mapSize-width="2048" shadow-mapSize-height="2048">
+  </a-light>
+  <a-light type="ambient" color="#cce4ff" intensity="0.5"></a-light>
+
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <!--                    GROUND / TERRAIN                    -->
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <a-plane position="0 0 0" rotation="-90 0 0" width="150" height="150" color="#5a8c3c" shadow></a-plane>
+  <!-- Driveway -->
+  <a-plane position="0 0.01 22" rotation="-90 0 0" width="9" height="24" color="#9e8e6e"></a-plane>
+  <!-- Front path -->
+  <a-plane position="0 0.01 11.5" rotation="-90 0 0" width="4.5" height="5" color="#b8a882"></a-plane>
+  <!-- Patio / pool deck -->
+  <a-plane position="24 0.01 -1" rotation="-90 0 0" width="30" height="34" color="#c4b499"></a-plane>
+
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <!--         VILLA FLOOR (interior base slab)               -->
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <a-box position="0 0.02 0" width="28.4" height="0.04" depth="22.4" color="#e8dcc8" shadow></a-box>
+
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <!--  WALLS — full perimeter + interior room dividers       -->
+  <!--  Villa footprint: x -14..+14,  z -11..+11             -->
+  <!--  Central hallway: x -2..+2                            -->
+  <!--  Rooms:                                               -->
+  <!--    NW=Kitchen  NE=Bedroom  SW=Living  SE=Study        -->
+  <!--  Doorways: 0.9m wide gaps in walls                   -->
+  <!-- ═══════════════════════════════════════════════════════ -->
+
+  <!-- ── CEILING ── -->
+  <a-box position="0 3.5 0" width="28.6" height="0.3" depth="22.6" color="#f0ece4" shadow></a-box>
+
+  <!-- ── SOUTH FACADE (front, z=11) ── -->
+  <!-- Left panel -->
+  <a-box position="-9 1.75 11" width="10" height="3.5" depth="0.3" color="#f5f0e8" shadow></a-box>
+  <!-- Right panel -->
+  <a-box position="9 1.75 11" width="10" height="3.5" depth="0.3" color="#f5f0e8" shadow></a-box>
+  <!-- Door lintel over entrance -->
+  <a-box position="0 3.1 11" width="4.4" height="0.8" depth="0.3" color="#f5f0e8" shadow></a-box>
+
+  <!-- ── NORTH WALL (z=-11) ── -->
+  <!-- solid — no outside doors needed -->
+  <a-box position="0 1.75 -11" width="28" height="3.5" depth="0.3" color="#f0ebe2" shadow></a-box>
+
+  <!-- ── WEST WALL (x=-14) ── -->
+  <a-box position="-14 1.75 0" width="0.3" height="3.5" depth="22" color="#ece7de" shadow></a-box>
+
+  <!-- ── EAST WALL (x=14) — window strips ── -->
+  <!-- Top rail -->
+  <a-box position="14 3.1 0" width="0.3" height="0.8" depth="22" color="#ece7de" shadow></a-box>
+  <!-- Bottom sill -->
+  <a-box position="14 0.55 0" width="0.3" height="1.1" depth="22" color="#ece7de" shadow></a-box>
+  <!-- Solid piers between windows -->
+  <a-box position="14 1.82 -9.5" width="0.3" height="1.7" depth="2.5" color="#ece7de" shadow></a-box>
+  <a-box position="14 1.82 -4"   width="0.3" height="1.7" depth="2"   color="#ece7de" shadow></a-box>
+  <a-box position="14 1.82  2"   width="0.3" height="1.7" depth="2"   color="#ece7de" shadow></a-box>
+  <a-box position="14 1.82  8"   width="0.3" height="1.7" depth="2"   color="#ece7de" shadow></a-box>
+  <!-- Glass panes -->
+  <a-plane position="14.06 1.82 -6.5" rotation="0 90 0" width="3.5" height="1.7" color="#a0d8f8" opacity="0.3"></a-plane>
+  <a-plane position="14.06 1.82 -1"   rotation="0 90 0" width="3.5" height="1.7" color="#a0d8f8" opacity="0.3"></a-plane>
+  <a-plane position="14.06 1.82  5"   rotation="0 90 0" width="3.5" height="1.7" color="#a0d8f8" opacity="0.3"></a-plane>
+
+  <!-- ── SOUTH FACADE WINDOWS ── -->
+  <a-plane position="-9 1.82 10.86" width="4" height="1.6" color="#a0d8f8" opacity="0.3"></a-plane>
+  <a-plane position=" 9 1.82 10.86" width="4" height="1.6" color="#a0d8f8" opacity="0.3"></a-plane>
+
+  <!-- ── FRONT DOUBLE DOOR ── -->
+  <a-box position="-0.75 1.15 10.88" width="1.4" height="2.3" depth="0.09" color="#7a5c3a" shadow></a-box>
+  <a-box position=" 0.75 1.15 10.88" width="1.4" height="2.3" depth="0.09" color="#7a5c3a" shadow></a-box>
+  <a-sphere position="-0.08 1.15 10.83" radius="0.065" color="#c8a84b"></a-sphere>
+  <a-sphere position=" 0.08 1.15 10.83" radius="0.065" color="#c8a84b"></a-sphere>
+
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <!--   INTERIOR WALLS — hallway corridor + room dividers      -->
+  <!--                                                          -->
+  <!--   Hallway: x -2 to +2, full z -11..+11                  -->
+  <!--   Doorways in room-hallway walls are 1.2m wide           -->
+  <!--   Doorways in N-S room divider walls also 1.2m wide      -->
+  <!-- ══════════════════════════════════════════════════════════ -->
+
+  <!-- ── HALLWAY WEST WALL (x=-2) ── -->
+  <!-- South segment up to Living Room doorway (at z=4) -->
+  <a-box position="-2 1.75  7.9" width="0.25" height="3.5" depth="5.8" color="#ede8df" shadow></a-box>
+  <!-- Lintel over Living Room doorway -->
+  <a-box position="-2 3.1   4"   width="0.25" height="0.8" depth="1.2" color="#ede8df" shadow></a-box>
+  <!-- Segment between Living-room and Kitchen doorways -->
+  <a-box position="-2 1.75  1"   width="0.25" height="3.5" depth="4.6" color="#ede8df" shadow></a-box>
+  <!-- Lintel over Kitchen doorway (at z=-2) -->
+  <a-box position="-2 3.1  -2"   width="0.25" height="0.8" depth="1.2" color="#ede8df" shadow></a-box>
+  <!-- North segment from Kitchen doorway to north wall -->
+  <a-box position="-2 1.75 -6.9" width="0.25" height="3.5" depth="7.8" color="#ede8df" shadow></a-box>
+
+  <!-- ── HALLWAY EAST WALL (x=+2) ── -->
+  <!-- South segment up to Study doorway (at z=4) -->
+  <a-box position="2 1.75  7.9" width="0.25" height="3.5" depth="5.8" color="#ede8df" shadow></a-box>
+  <!-- Lintel over Study doorway -->
+  <a-box position="2 3.1   4"   width="0.25" height="0.8" depth="1.2" color="#ede8df" shadow></a-box>
+  <!-- Mid segment -->
+  <a-box position="2 1.75  1"   width="0.25" height="3.5" depth="4.6" color="#ede8df" shadow></a-box>
+  <!-- Lintel over Bedroom doorway (at z=-2) -->
+  <a-box position="2 3.1  -2"   width="0.25" height="0.8" depth="1.2" color="#ede8df" shadow></a-box>
+  <!-- North segment -->
+  <a-box position="2 1.75 -6.9" width="0.25" height="3.5" depth="7.8" color="#ede8df" shadow></a-box>
+
+  <!-- ── N-S ROOM DIVIDER: Kitchen / Living  (z=0, x -14..-2) ── -->
+  <!-- West segment -->
+  <a-box position="-9.7 1.75 0" width="8.6" height="3.5" depth="0.25" color="#ede8df" shadow></a-box>
+  <!-- Lintel over doorway (centered at x=-5, width 1.2) -->
+  <a-box position="-5 3.1  0" width="1.2" height="0.8" depth="0.25" color="#ede8df" shadow></a-box>
+  <!-- East segment from doorway to hallway wall -->
+  <!-- gap is x=-5.6 to -4.4 -->
+  <!-- east of gap: x=-4.4 to -2.12 => center=-3.26, width=2.28 -->
+  <a-box position="-3.3 1.75 0" width="2.4" height="3.5" depth="0.25" color="#ede8df" shadow></a-box>
+
+  <!-- ── N-S ROOM DIVIDER: Bedroom / Study  (z=0, x +2..+14) ── -->
+  <!-- West segment up to doorway -->
+  <a-box position="3.3 1.75 0" width="2.4" height="3.5" depth="0.25" color="#ede8df" shadow></a-box>
+  <a-box position="5 3.1  0" width="1.2" height="0.8" depth="0.25" color="#ede8df" shadow></a-box>
+  <a-box position="9.7 1.75 0" width="8.6" height="3.5" depth="0.25" color="#ede8df" shadow></a-box>
+
+  <!-- Door panels in interior doorways (all interior doors) -->
+  <!-- Living Room door at x=-2, z=4 -->
+  <a-box position="-1.95 1.15 4" width="0.06" height="2.3" depth="1.0" color="#8a6840" shadow></a-box>
+  <a-sphere position="-1.92 1.15 3.5" radius="0.055" color="#c8a84b"></a-sphere>
+  <!-- Kitchen door at x=-2, z=-2 -->
+  <a-box position="-1.95 1.15 -2" width="0.06" height="2.3" depth="1.0" color="#8a6840" shadow></a-box>
+  <a-sphere position="-1.92 1.15 -1.5" radius="0.055" color="#c8a84b"></a-sphere>
+  <!-- Study door at x=+2, z=4 -->
+  <a-box position="1.95 1.15 4" width="0.06" height="2.3" depth="1.0" color="#8a6840" shadow></a-box>
+  <a-sphere position="1.92 1.15 3.5" radius="0.055" color="#c8a84b"></a-sphere>
+  <!-- Bedroom door at x=+2, z=-2 -->
+  <a-box position="1.95 1.15 -2" width="0.06" height="2.3" depth="1.0" color="#8a6840" shadow></a-box>
+  <a-sphere position="1.92 1.15 -1.5" radius="0.055" color="#c8a84b"></a-sphere>
+  <!-- Kitchen-Living divider door (x=-5, z=0) -->
+  <a-box position="-5 1.15 0.06" width="1.0" height="2.3" depth="0.06" color="#8a6840" shadow></a-box>
+  <a-sphere position="-5 1.15 0.1" radius="0.055" color="#c8a84b"></a-sphere>
+  <!-- Bedroom-Study divider door (x=+5, z=0) -->
+  <a-box position="5 1.15 0.06" width="1.0" height="2.3" depth="0.06" color="#8a6840" shadow></a-box>
+  <a-sphere position="5 1.15 0.1" radius="0.055" color="#c8a84b"></a-sphere>
+
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <!--                     ROOF                                 -->
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <a-box position="0 3.68 0"    width="30"  height="0.28" depth="24"   color="#c9b89a" shadow></a-box>
+  <a-box position="0 3.7  12.5" width="30"  height="0.3"  depth="0.55" color="#b8a07a" shadow></a-box>
+  <a-box position="0 3.7 -12.5" width="30"  height="0.3"  depth="0.55" color="#b8a07a" shadow></a-box>
+  <!-- Porch columns -->
+  <a-cylinder position="-5 1.75 11.4" radius="0.22" height="3.5" color="#e0d8c8" shadow></a-cylinder>
+  <a-cylinder position=" 5 1.75 11.4" radius="0.22" height="3.5" color="#e0d8c8" shadow></a-cylinder>
+  <a-cylinder position="-5 1.75 13.0" radius="0.22" height="3.5" color="#e0d8c8" shadow></a-cylinder>
+  <a-cylinder position=" 5 1.75 13.0" radius="0.22" height="3.5" color="#e0d8c8" shadow></a-cylinder>
+  <!-- Porch slab -->
+  <a-box position="0 0.09 12.4" width="12.5" height="0.16" depth="4.5" color="#d0c4ae" shadow></a-box>
+
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <!--   HALLWAY — center corridor                              -->
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <a-plane position="0 0.04 0" rotation="-90 0 0" width="3.8" height="21.8" color="#c8b89a"></a-plane>
+  <!-- Ceiling light strip -->
+  <a-box position="0 3.22 0" width="0.45" height="0.1" depth="19" color="#fffde8"></a-box>
+  <a-light type="point" position="0 3.0 -6"  color="#fff8e8" intensity="0.7" distance="9"></a-light>
+  <a-light type="point" position="0 3.0  0"  color="#fff8e8" intensity="0.7" distance="9"></a-light>
+  <a-light type="point" position="0 3.0  6"  color="#fff8e8" intensity="0.7" distance="9"></a-light>
+  <!-- Hallway art -->
+  <a-box position="-1.88 2.1  3.5" width="1.3" height="1.0" depth="0.06" color="#8B4513"></a-box>
+  <a-plane position="-1.88 2.1  3.46" width="1.1" height="0.8" color="#d4906a"></a-plane>
+  <a-box position="-1.88 2.1 -3.5" width="1.3" height="1.0" depth="0.06" color="#8B4513"></a-box>
+  <a-plane position="-1.88 2.1 -3.54" width="1.1" height="0.8" color="#5a9aae"></a-plane>
+  <!-- Small console table -->
+  <a-box position="0 0.85 -9" width="1.5" height="0.06" depth="0.4" color="#8B6340"></a-box>
+  <a-cylinder position="-0.6 0.4 -9" radius="0.04" height="0.84" color="#6a4a28"></a-cylinder>
+  <a-cylinder position=" 0.6 0.4 -9" radius="0.04" height="0.84" color="#6a4a28"></a-cylinder>
+  <a-cylinder position="0 0.98 -9" radius="0.1" height="0.22" color="#c8a84b"></a-cylinder>
+
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <!--   LIVING ROOM — SW quadrant  x:-14..-2  z:0..11         -->
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <a-plane position="-8 0.04 5.5" rotation="-90 0 0" width="11.6" height="10.6" color="#d4a86a" shadow></a-plane>
+  <a-light type="point" position="-8 2.9 5.5" color="#ffe8c0" intensity="1.0" distance="10"></a-light>
+  <!-- Ceiling fan -->
+  <a-cylinder position="-9 3.35 5" radius="0.04" height="0.4" color="#6a6055"></a-cylinder>
+  <a-box position="-9 3.15 5" width="2.8" height="0.06" depth="0.32" color="#d4c4a0"
+    animation="property: rotation; from: 0 0 0; to: 0 360 0; dur: 2200; loop: true; easing: linear"></a-box>
+  <a-box position="-9 3.15 5" width="0.32" height="0.06" depth="2.8" color="#d4c4a0"
+    animation="property: rotation; from: 0 0 0; to: 0 360 0; dur: 2200; loop: true; easing: linear"></a-box>
+  <!-- Rug -->
+  <a-plane position="-9.5 0.05 4.5" rotation="-90 0 0" width="8" height="7" color="#8a4a3a" opacity="0.72" shadow></a-plane>
+  <!-- L-Sofa main -->
+  <a-box position="-11 0.48 3.8" width="5.5" height="0.96" depth="1.9" color="#4e6e62" shadow></a-box>
+  <a-box position="-11 0.96 4.85" width="5.5" height="0.96" depth="0.42" color="#426058" shadow></a-box>
+  <a-box position="-13.6 0.8 3.8" width="0.45" height="1.32" depth="1.9" color="#426058" shadow></a-box>
+  <a-box position="-8.4  0.8 3.8" width="0.45" height="1.32" depth="1.9" color="#426058" shadow></a-box>
+  <a-box position="-11 1.0 3.8" width="5.0" height="0.22" depth="1.7" color="#5a8078" shadow></a-box>
+  <!-- L-Sofa accent arm -->
+  <a-box position="-8.9 0.48 2.2" width="1.9" height="0.96" depth="2.4" color="#4e6e62" shadow></a-box>
+  <a-box position="-8.9 0.96 1.1" width="1.9" height="0.96" depth="0.42" color="#426058" shadow></a-box>
+  <!-- Pillows -->
+  <a-box position="-12.3 1.1 4.1" width="0.65" height="0.5" depth="0.55" color="#e8c06a" shadow></a-box>
+  <a-box position="-10.2 1.1 4.1" width="0.65" height="0.5" depth="0.55" color="#c06a6a" shadow></a-box>
+  <a-box position="-9.2  1.1 4.1" width="0.45" height="0.4" depth="0.45" color="#d0a8e0" shadow></a-box>
+  <!-- Coffee table -->
+  <a-box position="-10.5 0.42 2.0" width="2.6" height="0.08" depth="1.3" color="#8B6340" shadow></a-box>
+  <a-cylinder position="-11.6 0.2 1.5" radius="0.07" height="0.42" color="#6a4a28"></a-cylinder>
+  <a-cylinder position="-9.4  0.2 1.5" radius="0.07" height="0.42" color="#6a4a28"></a-cylinder>
+  <a-cylinder position="-11.6 0.2 2.5" radius="0.07" height="0.42" color="#6a4a28"></a-cylinder>
+  <a-cylinder position="-9.4  0.2 2.5" radius="0.07" height="0.42" color="#6a4a28"></a-cylinder>
+  <a-cylinder position="-10.5 0.5 2.0" radius="0.13" height="0.26" color="#c8a84b"></a-cylinder>
+  <a-sphere position="-9.8 0.54 1.8" radius="0.11" color="#6aab6a"></a-sphere>
+  <a-box position="-11.2 0.5 2.1" width="0.5" height="0.04" depth="0.35" color="#d0c0a0"></a-box>
+  <!-- TV unit -->
+  <a-box position="-11.5 0.32 9.82" width="6.5" height="0.65" depth="0.55" color="#4a3828" shadow></a-box>
+  <a-box position="-11.5 1.28 9.79" width="4.0" height="2.1" depth="0.11" color="#1a1a2e" shadow></a-box>
+  <a-plane position="-11.5 1.28 9.73" width="3.75" height="1.9" color="#1e3a5f" opacity="0.85"
+    animation="property: color; from: #1e3a5f; to: #2a4a7f; dur: 3500; dir: alternate; loop: true"></a-plane>
+  <a-light type="point" position="-11.5 1.28 9.0" color="#4488ff" intensity="0.25" distance="4"></a-light>
+  <!-- TV side decor -->
+  <a-cylinder position="-7.8 0.6 9.6" radius="0.2" height="0.7" color="#7a5c3a"></a-cylinder>
+  <a-sphere position="-7.8 1.1 9.6" radius="0.45" color="#2d7a3a" shadow></a-sphere>
+  <!-- Side table + lamp -->
+  <a-cylinder position="-13.4 0.38 1.8" radius="0.36" height="0.76" color="#7a5c3a"></a-cylinder>
+  <a-cylinder position="-13.4 0.96 1.8" radius="0.04" height="0.6" color="#5a4a30"></a-cylinder>
+  <a-cone position="-13.4 1.38 1.8" radius-bottom="0.32" radius-top="0.02" height="0.42" color="#f0e8cc" opacity="0.85"></a-cone>
+  <a-light type="point" position="-13.4 1.2 1.8" color="#ffe0a0" intensity="0.65" distance="4.5"></a-light>
+  <!-- Bookshelf west wall -->
+  <a-box position="-13.82 1.05 7.5" width="0.42" height="2.1" depth="2.2" color="#6a4a28" shadow></a-box>
+  <a-box position="-13.62 0.52 7.5" width="0.05" height="0.05" depth="2.0" color="#8B6340"></a-box>
+  <a-box position="-13.62 1.05 7.5" width="0.05" height="0.05" depth="2.0" color="#8B6340"></a-box>
+  <a-box position="-13.62 1.58 7.5" width="0.05" height="0.05" depth="2.0" color="#8B6340"></a-box>
+  <a-box position="-13.64 0.72 6.9" width="0.04" height="0.4" depth="0.2" color="#c85c3a"></a-box>
+  <a-box position="-13.64 0.72 7.2" width="0.04" height="0.3" depth="0.2" color="#3a6ac8"></a-box>
+  <a-box position="-13.64 0.72 7.5" width="0.04" height="0.44" depth="0.2" color="#3ac870"></a-box>
+  <a-box position="-13.64 0.72 7.8" width="0.04" height="0.36" depth="0.2" color="#c8c83a"></a-box>
+  <a-box position="-13.64 1.26 7.3" width="0.04" height="0.38" depth="0.2" color="#c83ac8"></a-box>
+  <a-box position="-13.64 1.78 7.7" width="0.04" height="0.42" depth="0.2" color="#e07030"></a-box>
+  <!-- Large indoor plant -->
+  <a-cylinder position="-5.5 0.28 8.6" radius="0.28" height="0.56" color="#7a5c3a"></a-cylinder>
+  <a-sphere position="-5.5 0.88 8.6" radius="0.65" color="#2d7a3a" shadow></a-sphere>
+  <a-sphere position="-5.0 0.72 8.9" radius="0.42" color="#358042"></a-sphere>
+  <a-sphere position="-6.0 0.78 8.3" radius="0.38" color="#2d7a3a"></a-sphere>
+
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <!--   KITCHEN — NW quadrant  x:-14..-2  z:-11..0            -->
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <a-plane position="-8 0.04 -5.5" rotation="-90 0 0" width="11.6" height="10.6" color="#e8e0d0" shadow></a-plane>
+  <a-light type="point" position="-8 2.9 -5.5" color="#fff5e0" intensity="1.1" distance="9"></a-light>
+  <!-- North counter -->
+  <a-box position="-9 1.02 -10.72" width="9.5" height="1.02" depth="0.72" color="#ddd4c4" shadow></a-box>
+  <a-box position="-9 1.04 -10.72" width="9.5" height="0.04" depth="0.72" color="#f2f0ec" shadow></a-box>
+  <a-box position="-9 0.48 -10.72" width="9.5" height="0.92" depth="0.68" color="#c8c0b0" shadow></a-box>
+  <!-- West counter -->
+  <a-box position="-13.68 1.02 -6.8" width="0.72" height="1.02" depth="8" color="#ddd4c4" shadow></a-box>
+  <a-box position="-13.68 1.04 -6.8" width="0.72" height="0.04" depth="8" color="#f2f0ec" shadow></a-box>
+  <a-box position="-13.68 0.48 -6.8" width="0.68" height="0.92" depth="8" color="#c8c0b0" shadow></a-box>
+  <!-- Upper cabinets -->
+  <a-box position="-9 2.45 -10.56" width="9.0" height="0.85" depth="0.48" color="#d4ccc0" shadow></a-box>
+  <a-box position="-13.56 2.45 -6.8" width="0.48" height="0.85" depth="7.5" color="#d4ccc0" shadow></a-box>
+  <!-- Sink -->
+  <a-box position="-7.5 1.08 -10.74" width="1.4" height="0.16" depth="0.62" color="#c0d0d8" shadow></a-box>
+  <a-cylinder position="-7.5 1.28 -10.74" radius="0.035" height="0.38" color="#a8b0b8"></a-cylinder>
+  <a-torus position="-7.5 1.4 -10.74" radius="0.085" radius-tubular="0.016" color="#a8b0b8"></a-torus>
+  <!-- Stove + burners -->
+  <a-box position="-10.8 1.08 -10.74" width="1.6" height="0.07" depth="0.64" color="#2a2a2a" shadow></a-box>
+  <a-cylinder position="-11.2 1.12 -10.5"  radius="0.19" height="0.04" color="#1a1a1a"></a-cylinder>
+  <a-cylinder position="-10.4 1.12 -10.5"  radius="0.19" height="0.04" color="#1a1a1a"></a-cylinder>
+  <a-cylinder position="-11.2 1.12 -10.92" radius="0.19" height="0.04" color="#1a1a1a"></a-cylinder>
+  <a-cylinder position="-10.4 1.12 -10.92" radius="0.19" height="0.04" color="#1a1a1a"></a-cylinder>
+  <!-- Range hood -->
+  <a-box position="-10.8 2.25 -10.72" width="1.7" height="0.55" depth="0.58" color="#b8b8b8" shadow></a-box>
+  <!-- Refrigerator -->
+  <a-box position="-13.42 1.22 -10.42" width="0.85" height="2.44" depth="0.96" color="#e2e2e2" shadow></a-box>
+  <a-box position="-13.42 1.8 -9.95" width="0.82" height="1.45" depth="0.05" color="#d2d2d2"></a-box>
+  <a-box position="-13.42 0.6 -9.95" width="0.82" height="0.82" depth="0.05" color="#d2d2d2"></a-box>
+  <a-sphere position="-13.37 1.85 -9.94" radius="0.042" color="#bbb"></a-sphere>
+  <!-- Kitchen island -->
+  <a-box position="-8 0.97 -6.5" width="3.5" height="0.97" depth="1.6" color="#e0d8c8" shadow></a-box>
+  <a-box position="-8 0.99 -6.5" width="3.5" height="0.04" depth="1.6" color="#f5f5f0" shadow></a-box>
+  <a-cylinder position="-6.5 0.42 -5.8" radius="0.065" height="0.85" color="#c8c0b0"></a-cylinder>
+  <a-cylinder position="-9.5 0.42 -5.8" radius="0.065" height="0.85" color="#c8c0b0"></a-cylinder>
+  <a-cylinder position="-6.5 0.42 -7.2" radius="0.065" height="0.85" color="#c8c0b0"></a-cylinder>
+  <a-cylinder position="-9.5 0.42 -7.2" radius="0.065" height="0.85" color="#c8c0b0"></a-cylinder>
+  <!-- Bar stools (3) -->
+  <a-cylinder position="-6.8 0.57 -5.4" radius="0.24" height="0.07" color="#5a4030"></a-cylinder>
+  <a-cylinder position="-6.8 0.29 -5.4" radius="0.045" height="0.58" color="#3a2a1a"></a-cylinder>
+  <a-cylinder position="-8.0 0.57 -5.4" radius="0.24" height="0.07" color="#5a4030"></a-cylinder>
+  <a-cylinder position="-8.0 0.29 -5.4" radius="0.045" height="0.58" color="#3a2a1a"></a-cylinder>
+  <a-cylinder position="-9.2 0.57 -5.4" radius="0.24" height="0.07" color="#5a4030"></a-cylinder>
+  <a-cylinder position="-9.2 0.29 -5.4" radius="0.045" height="0.58" color="#3a2a1a"></a-cylinder>
+  <!-- Pendant lights over island -->
+  <a-cylinder position="-7.0 2.82 -6.5" radius="0.022" height="0.65" color="#888"></a-cylinder>
+  <a-cone position="-7.0 2.5 -6.5" radius-bottom="0.22" radius-top="0.04" height="0.32" color="#c8a84b"></a-cone>
+  <a-light type="point" position="-7.0 2.38 -6.5" color="#ffe0a0" intensity="0.55" distance="3.5"></a-light>
+  <a-cylinder position="-9.0 2.82 -6.5" radius="0.022" height="0.65" color="#888"></a-cylinder>
+  <a-cone position="-9.0 2.5 -6.5" radius-bottom="0.22" radius-top="0.04" height="0.32" color="#c8a84b"></a-cone>
+  <a-light type="point" position="-9.0 2.38 -6.5" color="#ffe0a0" intensity="0.55" distance="3.5"></a-light>
+  <!-- Dining table -->
+  <a-box position="-5.5 0.77 -8.0" width="3.0" height="0.08" depth="1.6" color="#8B6340" shadow></a-box>
+  <a-cylinder position="-5.5 0.36 -8.0" radius="0.065" height="0.72" color="#6a4a28"></a-cylinder>
+  <!-- Dining chairs (4) -->
+  <a-box position="-5.5 0.46 -7.0" width="0.85" height="0.92" depth="0.14" color="#5a4030" shadow></a-box>
+  <a-box position="-5.5 0.26 -7.0" width="0.85" height="0.08" depth="0.75" color="#5a4030" shadow></a-box>
+  <a-box position="-5.5 0.46 -9.0" width="0.85" height="0.92" depth="0.14" color="#5a4030" shadow></a-box>
+  <a-box position="-5.5 0.26 -9.0" width="0.85" height="0.08" depth="0.75" color="#5a4030" shadow></a-box>
+  <a-box position="-4.1 0.46 -8.0" width="0.14" height="0.92" depth="0.75" color="#5a4030" shadow></a-box>
+  <a-box position="-4.1 0.26 -8.0" width="0.75" height="0.08" depth="0.75" color="#5a4030" shadow></a-box>
+  <a-box position="-6.9 0.46 -8.0" width="0.14" height="0.92" depth="0.75" color="#5a4030" shadow></a-box>
+  <a-box position="-6.9 0.26 -8.0" width="0.75" height="0.08" depth="0.75" color="#5a4030" shadow></a-box>
+  <!-- Fruit bowl on island -->
+  <a-cylinder position="-8 1.05 -6.5" radius="0.28" height="0.1" color="#e0c8a0"></a-cylinder>
+  <a-sphere position="-8.2 1.14 -6.5" radius="0.1" color="#f03030"></a-sphere>
+  <a-sphere position="-7.9 1.15 -6.6" radius="0.1" color="#f08030"></a-sphere>
+  <a-sphere position="-8.0 1.16 -6.4" radius="0.1" color="#f0f030"></a-sphere>
+  <!-- Kitchen plant -->
+  <a-cylinder position="-3.5 0.22 -10" radius="0.16" height="0.44" color="#7a5c3a"></a-cylinder>
+  <a-sphere position="-3.5 0.65 -10" radius="0.38" color="#2d8a3a" shadow></a-sphere>
+
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <!--   MASTER BEDROOM — NE quadrant  x:2..14  z:-11..0       -->
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <a-plane position="8 0.04 -5.5" rotation="-90 0 0" width="11.6" height="10.6" color="#d4c4b4" shadow></a-plane>
+  <a-light type="point" position="8 2.9 -5.5" color="#ffe8d0" intensity="0.88" distance="10"></a-light>
+  <!-- Bedroom rug -->
+  <a-plane position="8 0.05 -9" rotation="-90 0 0" width="5.5" height="7" color="#8a6090" opacity="0.62" shadow></a-plane>
+  <!-- Bed frame -->
+  <a-box position="8 0.22 -9.2" width="4.8" height="0.44" depth="5.8" color="#6a4a28" shadow></a-box>
+  <!-- Mattress -->
+  <a-box position="8 0.54 -9.2" width="4.5" height="0.38" depth="5.5" color="#f5f2ec" shadow></a-box>
+  <!-- Headboard -->
+  <a-box position="8 1.45 -12.0" width="4.8" height="2.3" depth="0.22" color="#5a3820" shadow></a-box>
+  <a-box position="8 1.55 -11.88" width="4.5" height="1.9" depth="0.13" color="#8a6a5a" shadow></a-box>
+  <!-- Footboard -->
+  <a-box position="8 0.74 -6.35" width="4.8" height="0.95" depth="0.22" color="#5a3820" shadow></a-box>
+  <!-- Duvet -->
+  <a-box position="8 0.72 -9.2" width="4.4" height="0.26" depth="5.0" color="#e8e4f4" shadow></a-box>
+  <!-- Pillows -->
+  <a-box position="6.8 0.88 -11.4" width="1.6" height="0.38" depth="0.85" color="#f0ecfa" shadow></a-box>
+  <a-box position="9.2 0.88 -11.4" width="1.6" height="0.38" depth="0.85" color="#f0ecfa" shadow></a-box>
+  <a-box position="8 1.05  -11.2" width="1.1" height="0.46" depth="0.65" color="#c8a0d0" shadow></a-box>
+  <!-- Bedside tables -->
+  <a-box position="5.5 0.62 -10.2" width="0.95" height="0.62" depth="0.85" color="#7a5c3a" shadow></a-box>
+  <a-box position="10.5 0.62 -10.2" width="0.95" height="0.62" depth="0.85" color="#7a5c3a" shadow></a-box>
+  <!-- Bedside lamps -->
+  <a-cylinder position="5.5 1.02 -10.2" radius="0.042" height="0.52" color="#5a4a30"></a-cylinder>
+  <a-cone position="5.5 1.38 -10.2" radius-bottom="0.24" radius-top="0.02" height="0.38" color="#f0e8cc" opacity="0.9"></a-cone>
+  <a-light type="point" position="5.5 1.15 -10.2" color="#ffe0a0" intensity="0.55" distance="3.5"></a-light>
+  <a-cylinder position="10.5 1.02 -10.2" radius="0.042" height="0.52" color="#5a4a30"></a-cylinder>
+  <a-cone position="10.5 1.38 -10.2" radius-bottom="0.24" radius-top="0.02" height="0.38" color="#f0e8cc" opacity="0.9"></a-cone>
+  <a-light type="point" position="10.5 1.15 -10.2" color="#ffe0a0" intensity="0.55" distance="3.5"></a-light>
+  <!-- Wardrobe -->
+  <a-box position="13.52 1.55 -8.2" width="0.82" height="3.1" depth="3.8" color="#6a4a28" shadow></a-box>
+  <a-box position="13.12 1.55 -7.2" width="0.06" height="2.9" depth="1.7" color="#7a5c3a"></a-box>
+  <a-box position="13.12 1.55 -9.2" width="0.06" height="2.9" depth="1.7" color="#7a5c3a"></a-box>
+  <a-sphere position="13.1 1.55 -8.05" radius="0.042" color="#c8a84b"></a-sphere>
+  <a-sphere position="13.1 1.55 -8.35" radius="0.042" color="#c8a84b"></a-sphere>
+  <!-- Vanity / dressing table -->
+  <a-box position="13.52 0.88 -2.2" width="0.65" height="0.88" depth="1.6" color="#7a5c3a" shadow></a-box>
+  <a-box position="13.52 0.92 -2.2" width="0.65" height="0.05" depth="1.6" color="#f0ece4" shadow></a-box>
+  <a-box position="13.32 1.85 -2.2" width="0.12" height="1.5" depth="1.1" color="#5a3820"></a-box>
+  <a-plane position="13.29 1.85 -2.2" rotation="0 90 0" width="1.0" height="1.32" color="#c8e8e8" opacity="0.72"></a-plane>
+  <a-cylinder position="12.45 0.42 -2.2" radius="0.32" height="0.09" color="#c0a8d0"></a-cylinder>
+  <a-cylinder position="12.45 0.22 -2.2" radius="0.045" height="0.42" color="#6a4a28"></a-cylinder>
+  <!-- Bedroom plant -->
+  <a-cylinder position="3.2 0.22 -1.5" radius="0.2" height="0.44" color="#7a5c3a"></a-cylinder>
+  <a-sphere position="3.2 0.72 -1.5" radius="0.48" color="#2d7a3a" shadow></a-sphere>
+
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <!--   STUDY ROOM — SE quadrant  x:2..14  z:0..11            -->
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <a-plane position="8 0.04 5.5" rotation="-90 0 0" width="11.6" height="10.6" color="#ddd4c4" shadow></a-plane>
+  <a-light type="point" position="8 2.9 5.5" color="#fff4e0" intensity="0.9" distance="10"></a-light>
+  <!-- Rug -->
+  <a-plane position="10 0.05 4.5" rotation="-90 0 0" width="7" height="5.5" color="#5a4a30" opacity="0.5" shadow></a-plane>
+  <!-- Large L-desk -->
+  <a-box position="11 0.8 3.2" width="5.5" height="0.07" depth="1.9" color="#7a5030" shadow></a-box>
+  <a-box position="13.5 0.8 5.8" width="0.55" height="0.07" depth="3.4" color="#7a5030" shadow></a-box>
+  <a-cylinder position="8.6  0.38 2.4" radius="0.065" height="0.76" color="#5a3820"></a-cylinder>
+  <a-cylinder position="13.4 0.38 2.4" radius="0.065" height="0.76" color="#5a3820"></a-cylinder>
+  <a-cylinder position="8.6  0.38 4.0" radius="0.065" height="0.76" color="#5a3820"></a-cylinder>
+  <a-cylinder position="13.4 0.38 4.0" radius="0.065" height="0.76" color="#5a3820"></a-cylinder>
+  <!-- Monitor -->
+  <a-box position="11 1.35 2.65" width="2.4" height="1.4" depth="0.1" color="#1a1a1a" shadow></a-box>
+  <a-plane position="11 1.35 2.59" width="2.2" height="1.22" color="#1e3a5f" opacity="0.88"
+    animation="property: color; from: #1e3a5f; to: #0a2030; dur: 4500; dir: alternate; loop: true"></a-plane>
+  <a-light type="point" position="11 1.35 2.1" color="#4488ff" intensity="0.18" distance="3"></a-light>
+  <a-cylinder position="11 0.88 2.62" radius="0.065" height="0.15" color="#2a2a2a"></a-cylinder>
+  <a-box position="11 0.85 2.62" width="0.55" height="0.05" depth="0.32" color="#2a2a2a"></a-box>
+  <!-- Second monitor -->
+  <a-box position="9 1.25 2.65" width="1.6" height="1.1" depth="0.1" color="#1a1a1a" shadow></a-box>
+  <a-plane position="9 1.25 2.59" width="1.45" height="0.96" color="#0a2030" opacity="0.88"></a-plane>
+  <a-cylinder position="9 0.82 2.62" radius="0.05" height="0.1" color="#2a2a2a"></a-cylinder>
+  <!-- Keyboard & mouse -->
+  <a-box position="11 0.84 3.4" width="1.1" height="0.04" depth="0.42" color="#3a3a3a"></a-box>
+  <a-box position="12.4 0.84 3.4" width="0.28" height="0.06" depth="0.38" color="#2a2a2a"></a-box>
+  <!-- Desk lamp -->
+  <a-cylinder position="9.4 0.84 2.6" radius="0.04" height="0.06" color="#2a2a2a"></a-cylinder>
+  <a-cylinder position="9.4 1.12 2.6" radius="0.026" height="0.52" rotation="0 0 22" color="#4a4a4a"></a-cylinder>
+  <a-cone position="9.2 1.38 2.66" radius-bottom="0.19" radius-top="0.02" height="0.3" color="#c8a84b" opacity="0.9"></a-cone>
+  <a-light type="point" position="9.2 1.28 2.66" color="#ffe8a0" intensity="0.55" distance="2.8"></a-light>
+  <!-- Ergonomic chair -->
+  <a-cylinder position="11 0.52 4.8" radius="0.4" height="0.09" color="#2a2a3a"></a-cylinder>
+  <a-box position="11 1.05 5.1" width="0.95" height="1.3" depth="0.14" color="#2a2a3a" shadow></a-box>
+  <a-cylinder position="11 0.25 4.8" radius="0.045" height="0.5" color="#1a1a1a"></a-cylinder>
+  <a-cylinder position="10.35 0.09 4.2" radius="0.082" height="0.07" color="#1a1a1a"></a-cylinder>
+  <a-cylinder position="11.65 0.09 4.2" radius="0.082" height="0.07" color="#1a1a1a"></a-cylinder>
+  <a-cylinder position="10.35 0.09 5.4" radius="0.082" height="0.07" color="#1a1a1a"></a-cylinder>
+  <a-cylinder position="11.65 0.09 5.4" radius="0.082" height="0.07" color="#1a1a1a"></a-cylinder>
+  <!-- Bookshelf study -->
+  <a-box position="4.0 1.55 9.82" width="4.5" height="3.1" depth="0.55" color="#6a4a28" shadow></a-box>
+  <a-box position="4.0 0.52 9.58" width="4.3" height="0.07" depth="0.5" color="#8B6340"></a-box>
+  <a-box position="4.0 1.12 9.58" width="4.3" height="0.07" depth="0.5" color="#8B6340"></a-box>
+  <a-box position="4.0 1.72 9.58" width="4.3" height="0.07" depth="0.5" color="#8B6340"></a-box>
+  <a-box position="4.0 2.32 9.58" width="4.3" height="0.07" depth="0.5" color="#8B6340"></a-box>
+  <a-box position="4.0 2.92 9.58" width="4.3" height="0.07" depth="0.5" color="#8B6340"></a-box>
+  <!-- Books -->
+  <a-box position="2.9 0.74 9.59" width="0.09" height="0.44" depth="0.38" color="#e05030"></a-box>
+  <a-box position="3.1 0.74 9.59" width="0.09" height="0.52" depth="0.38" color="#3050e0"></a-box>
+  <a-box position="3.3 0.74 9.59" width="0.09" height="0.40" depth="0.38" color="#30a050"></a-box>
+  <a-box position="3.5 0.74 9.59" width="0.09" height="0.48" depth="0.38" color="#e0a030"></a-box>
+  <a-box position="3.7 0.74 9.59" width="0.09" height="0.38" depth="0.38" color="#a030e0"></a-box>
+  <a-box position="3.9 0.74 9.59" width="0.09" height="0.55" depth="0.38" color="#30e0e0"></a-box>
+  <a-box position="4.1 0.74 9.59" width="0.09" height="0.42" depth="0.38" color="#e03080"></a-box>
+  <a-box position="4.3 0.74 9.59" width="0.09" height="0.48" depth="0.38" color="#c08030"></a-box>
+  <a-box position="4.5 0.74 9.59" width="0.09" height="0.38" depth="0.38" color="#8030c0"></a-box>
+  <a-box position="3.0 1.38 9.59" width="0.09" height="0.5" depth="0.38" color="#30c080"></a-box>
+  <a-box position="3.4 1.38 9.59" width="0.09" height="0.45" depth="0.38" color="#c03030"></a-box>
+  <a-box position="3.8 1.38 9.59" width="0.09" height="0.5" depth="0.38" color="#5050e0"></a-box>
+  <a-box position="4.2 1.98 9.59" width="0.09" height="0.5" depth="0.38" color="#e07030"></a-box>
+  <!-- Globe -->
+  <a-sphere position="13.2 1.08 3.8" radius="0.24" color="#4a88c8" shadow></a-sphere>
+  <a-cylinder position="13.2 0.84 3.8" radius="0.04" height="0.2" color="#8B6340"></a-cylinder>
+  <!-- Study plant -->
+  <a-cylinder position="3.5 0.22 2.5" radius="0.2" height="0.44" color="#7a5c3a"></a-cylinder>
+  <a-sphere position="3.5 0.72 2.5" radius="0.48" color="#3a8a3a" shadow></a-sphere>
+
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <!--                  SWIMMING POOL                           -->
+  <!--  Beautiful animated water using AFRAME primitives        -->
+  <!-- ══════════════════════════════════════════════════════════ -->
+
+  <!-- Pool deck -->
+  <a-box position="24 0.12 -1" width="20" height="0.24" depth="24" color="#c4b49a" shadow></a-box>
+
+  <!-- Pool shell outer -->
+  <a-box position="24 -0.28 -1" width="13" height="1.2" depth="15" color="#7aa0b4" shadow></a-box>
+  <!-- Pool inner (dark water base) -->
+  <a-box position="24 -0.33 -1" width="12.4" height="1.1" depth="14.4" color="#186888"></a-box>
+
+  <!-- === ANIMATED POOL WATER (layered planes for realism) === -->
+  <!-- Layer 1 - base water color -->
+  <a-plane position="24 0.26 -1" rotation="-90 0 0" width="12.4" height="14.4"
+    color="#28a8c8" opacity="0.88"
+    animation__col="property: color; from: #28a8c8; to: #38cce8; dur: 2800; dir: alternate; loop: true; easing: easeInOutSine">
+  </a-plane>
+
+  <!-- Layer 2 - ripple shimmer overlay -->
+  <a-plane position="24 0.27 -1" rotation="-90 0 0" width="12.4" height="14.4"
+    color="#60d8f8" opacity="0.18"
+    animation__op="property: opacity; from: 0.12; to: 0.35; dur: 900; dir: alternate; loop: true; easing: easeInOutSine"
+    animation__col="property: color; from: #60d8f8; to: #ffffff; dur: 1200; dir: alternate; loop: true">
+  </a-plane>
+
+  <!-- Layer 3 - diagonal ripple band A -->
+  <a-plane position="24 0.275 -1" rotation="-90 15 0" width="14" height="1.2"
+    color="#90eeff" opacity="0.12"
+    animation__pos="property: position; from: 24 0.275 -8; to: 24 0.275 5; dur: 1600; dir: alternate; loop: true; easing: easeInOutSine"
+    animation__op="property: opacity; from: 0.06; to: 0.28; dur: 1600; dir: alternate; loop: true">
+  </a-plane>
+
+  <!-- Layer 4 - diagonal ripple band B (offset timing) -->
+  <a-plane position="24 0.278 1" rotation="-90 -20 0" width="14" height="0.9"
+    color="#a0f0ff" opacity="0.10"
+    animation__pos="property: position; from: 24 0.278 5; to: 24 0.278 -8; dur: 2000; dir: alternate; loop: true; easing: easeInOutSine"
+    animation__op="property: opacity; from: 0.05; to: 0.25; dur: 2000; dir: alternate; loop: true">
+  </a-plane>
+
+  <!-- Layer 5 - caustic sparkle spots -->
+  <a-plane position="22 0.28 0" rotation="-90 0 0" width="2" height="2"
+    color="#ffffff" opacity="0.08"
+    animation__op="property: opacity; from: 0.02; to: 0.18; dur: 700; dir: alternate; loop: true">
+  </a-plane>
+  <a-plane position="26 0.28 -3" rotation="-90 0 0" width="1.5" height="1.5"
+    color="#ffffff" opacity="0.06"
+    animation__op="property: opacity; from: 0.01; to: 0.15; dur: 900; dir: alternate; loop: true">
+  </a-plane>
+  <a-plane position="20 0.28 -2" rotation="-90 0 0" width="1.8" height="1.8"
+    color="#ffffff" opacity="0.07"
+    animation__op="property: opacity; from: 0.02; to: 0.14; dur: 1300; dir: alternate; loop: true">
+  </a-plane>
+
+  <!-- Layer 6 - gentle surface displacement (whole surface bobs) -->
+  <a-plane position="24 0.282 -1" rotation="-90 0 0" width="12.3" height="14.3"
+    color="#48c8e8" opacity="0.12"
+    animation__pos="property: position; from: 24 0.26 -1; to: 24 0.35 -1; dur: 2200; dir: alternate; loop: true; easing: easeInOutSine">
+  </a-plane>
+
+  <!-- Layer 7 - horizontal flowing wave A -->
+  <a-plane position="24 0.28 -1" rotation="-90 0 0" width="12.5" height="14.5"
+    color="#50d0e0" opacity="0.08"
+    animation__pos="property: position; from: 18 0.28 -1; to: 30 0.28 -1; dur: 4000; dir: alternate; loop: true; easing: easeInOutSine">
+  </a-plane>
+
+  <!-- Layer 8 - horizontal flowing wave B (opposite direction) -->
+  <a-plane position="24 0.279 -1" rotation="-90 0 0" width="12.5" height="14.5"
+    color="#40c8d8" opacity="0.06"
+    animation__pos="property: position; from: 30 0.279 -1; to: 18 0.279 -1; dur: 5500; dir: alternate; loop: true; easing: easeInOutSine">
+  </a-plane>
+
+  <!-- Layer 9 - vertical wave motion intensity -->
+  <a-plane position="24 0.281 -1" rotation="-90 0 0" width="12.4" height="14.4"
+    color="#68d8f0" opacity="0.10"
+    animation__col="property: color; from: #68d8f0; to: #58c0e0; dur: 1500; dir: alternate; loop: true; easing: easeInOutSine"
+    animation__op="property: opacity; from: 0.05; to: 0.15; dur: 1800; dir: alternate; loop: true; easing: easeInOutSine">
+  </a-plane>
+
+  <!-- Pool edge tiles -->
+  <a-box position="24 0.24  6.6" width="13"  height="0.14" depth="0.35" color="#e8dcc8" shadow></a-box>
+  <a-box position="24 0.24 -8.6" width="13"  height="0.14" depth="0.35" color="#e8dcc8" shadow></a-box>
+  <a-box position="17.35 0.24 -1" width="0.35" height="0.14" depth="15" color="#e8dcc8" shadow></a-box>
+  <a-box position="30.65 0.24 -1" width="0.35" height="0.14" depth="15" color="#e8dcc8" shadow></a-box>
+
+  <!-- Pool steps -->
+  <a-box position="24 -0.02 6.2" width="5.5" height="0.1" depth="0.65" color="#d0c8bc"></a-box>
+  <a-box position="24 -0.12 6.7" width="5.5" height="0.1" depth="0.65" color="#d0c8bc"></a-box>
+
+  <!-- Pool underwater lights -->
+  <a-light type="point" position="24 -0.18 -1"  color="#38c8f8" intensity="0.9" distance="10"></a-light>
+  <a-light type="point" position="20 -0.08 2"   color="#28b8e8" intensity="0.5" distance="6"></a-light>
+  <a-light type="point" position="28 -0.08 -4"  color="#28b8e8" intensity="0.5" distance="6"></a-light>
+
+  <!-- Lounge chairs poolside -->
+  <a-box position="18 0.32 8.0" width="2.6" height="0.16" depth="0.85" color="#e8d8b8" shadow></a-box>
+  <a-box position="19.08 0.58 8.0" width="0.52" height="0.52" depth="0.85" rotation="0 0 30" color="#d8c8a8" shadow></a-box>
+  <a-box position="18 0.32 9.2" width="2.6" height="0.16" depth="0.85" color="#e8d8b8" shadow></a-box>
+  <a-box position="19.08 0.58 9.2" width="0.52" height="0.52" depth="0.85" rotation="0 0 30" color="#d8c8a8" shadow></a-box>
+  <a-box position="30 0.32 8.0" width="2.6" height="0.16" depth="0.85" color="#e8d8b8" shadow></a-box>
+  <a-box position="28.92 0.58 8.0" width="0.52" height="0.52" depth="0.85" rotation="0 0 -30" color="#d8c8a8" shadow></a-box>
+  <a-box position="30 0.32 9.2" width="2.6" height="0.16" depth="0.85" color="#e8d8b8" shadow></a-box>
+  <a-box position="28.92 0.58 9.2" width="0.52" height="0.52" depth="0.85" rotation="0 0 -30" color="#d8c8a8" shadow></a-box>
+  <!-- Towels on chairs -->
+  <a-plane position="18 0.42 8.0" rotation="-90 0 0" width="2.2" height="0.7" color="#e84040" opacity="0.85"></a-plane>
+  <a-plane position="30 0.42 8.0" rotation="-90 0 0" width="2.2" height="0.7" color="#4080e8" opacity="0.85"></a-plane>
+
+  <!-- Umbrella pool -->
+  <a-cylinder position="24 1.6 8.6" radius="0.055" height="3.2" color="#888"></a-cylinder>
+  <a-cone position="24 3.25 8.6" radius-bottom="2.1" radius-top="0.12" height="0.65" color="#c8503a" opacity="0.92" shadow></a-cone>
+
+  <!-- Side table between chairs -->
+  <a-cylinder position="24 0.52 8.6" radius="0.32" height="0.6" color="#c4b49a" shadow></a-cylinder>
+
+  <!-- Diving board -->
+  <a-box position="30.8 0.62 -4.5" width="0.45" height="0.45" depth="0.55" color="#a0a0a0" shadow></a-box>
+  <a-box position="30.8 0.88 -2.8" width="0.45" height="0.11" depth="3.4" color="#c8c8c8" shadow>
+    <a-animation attribute="rotation" from="0 0 -2.5" to="0 0 2.5"
+      dur="900" direction="alternate" repeat="indefinite" easing="easeInOutSine"></a-animation>
+  </a-box>
+
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <!--                  GARDEN & LANDSCAPE                      -->
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <!-- Trees -->
+  <a-gltf-model src="models/tree.glb" position="-20 0 10" scale="0.05 0.05 0.05" shadow></a-gltf-model>
+  <a-gltf-model src="models/tree.glb" position="-25 0 -5" scale="0.05 0.05 0.05" shadow></a-gltf-model>
+  <a-gltf-model src="models/tree.glb" position="-18 0 -15" scale="0.05 0.05 0.05" shadow></a-gltf-model>
+  <a-gltf-model src="models/tree.glb" position="32 0 -10" scale="0.05 0.05 0.05" shadow></a-gltf-model>
+  <!-- Palms near pool -->
+  <a-gltf-model src="models/tree.glb" position="30 0 9.5" scale="0.05 0.05 0.05" shadow></a-gltf-model>
+  <a-gltf-model src="models/tree.glb" position="16 0 -14" scale="0.05 0.05 0.05" shadow></a-gltf-model>
+  <!-- Bushes -->
+  <a-sphere position="-14.6 0.52  5"   radius="0.72" color="#3a9040" shadow></a-sphere>
+  <a-sphere position="-14.6 0.5  -5"   radius="0.62" color="#48a04a" shadow></a-sphere>
+  <a-sphere position="-14.6 0.55 -10"  radius="0.76" color="#3a9040" shadow></a-sphere>
+  <a-sphere position=" 5    0.52  12"  radius="0.66" color="#3a9040" shadow></a-sphere>
+  <a-sphere position="-5    0.52  12"  radius="0.72" color="#48a04a" shadow></a-sphere>
+  <a-sphere position=" 12   0.52  12"  radius="0.62" color="#3a9040" shadow></a-sphere>
+  <!-- Flower beds -->
+  <a-cylinder position="-5.5 0.1 11.5" radius="1.2" height="0.22" color="#6a8a40"></a-cylinder>
+  <a-sphere position="-5.8 0.37 11.2" radius="0.19" color="#e83050"></a-sphere>
+  <a-sphere position="-5.2 0.37 11.7" radius="0.19" color="#f0a030"></a-sphere>
+  <a-sphere position="-5.5 0.38 11.9" radius="0.16" color="#f0e030"></a-sphere>
+  <a-sphere position="-5.1 0.37 11.3" radius="0.18" color="#e030a0"></a-sphere>
+  <a-cylinder position="5.5 0.1 11.5" radius="1.2" height="0.22" color="#6a8a40"></a-cylinder>
+  <a-sphere position="5.2 0.37 11.2" radius="0.19" color="#e83050"></a-sphere>
+  <a-sphere position="5.8 0.37 11.7" radius="0.19" color="#f0a030"></a-sphere>
+  <a-sphere position="5.5 0.38 11.9" radius="0.16" color="#f0e030"></a-sphere>
+
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <!--                  VEHICLE                                 -->
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <a-gltf-model src="models/car.glb" position="0 0 20.5" shadow></a-gltf-model>
+
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <!--                  PET DOG                                 -->
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <a-gltf-model src="models/dog.glb" position="-18 0.5 8" shadow
+    animation="property: position; from: -21 0.5 11.13; to: -22 0.5 12; dur: 4200; dir: alternate; loop: true; easing: easeInOutSine"></a-gltf-model>
+
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <!--               EXTERIOR LIGHTING                          -->
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <a-cylinder position="-5 1.05 15.5" radius="0.16" height="2.1" color="#d4c9b0" shadow></a-cylinder>
+  <a-sphere position="-5 2.16 15.5" radius="0.21" color="#fffde0"></a-sphere>
+  <a-light type="point" position="-5 2.16 15.5" color="#ffe0a0" intensity="0.65" distance="7"></a-light>
+  <a-cylinder position=" 5 1.05 15.5" radius="0.16" height="2.1" color="#d4c9b0" shadow></a-cylinder>
+  <a-sphere position=" 5 2.16 15.5" radius="0.21" color="#fffde0"></a-sphere>
+  <a-light type="point" position=" 5 2.16 15.5" color="#ffe0a0" intensity="0.65" distance="7"></a-light>
+  <!-- Wall sconces front -->
+  <a-box position="-6.6 2.24 11.12" width="0.16" height="0.32" depth="0.32" color="#d4c9b0"></a-box>
+  <a-cone position="-6.6 2.04 11.22" radius-bottom="0.16" radius-top="0.02" height="0.22" color="#fffde0" opacity="0.9"></a-cone>
+  <a-light type="point" position="-6.6 2.04 11.2" color="#ffe8a0" intensity="0.55" distance="4.5"></a-light>
+  <a-box position=" 6.6 2.24 11.12" width="0.16" height="0.32" depth="0.32" color="#d4c9b0"></a-box>
+  <a-cone position=" 6.6 2.04 11.22" radius-bottom="0.16" radius-top="0.02" height="0.22" color="#fffde0" opacity="0.9"></a-cone>
+  <a-light type="point" position=" 6.6 2.04 11.2" color="#ffe8a0" intensity="0.55" distance="4.5"></a-light>
+
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <!--                  FENCE / BOUNDARY                        -->
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <a-box position="-30 0.62 14.5" width="0.22" height="1.24" depth="0.22" color="#d4c9b0" shadow></a-box>
+  <a-box position="-25 0.62 14.5" width="0.22" height="1.24" depth="0.22" color="#d4c9b0" shadow></a-box>
+  <a-box position="-20 0.62 14.5" width="0.22" height="1.24" depth="0.22" color="#d4c9b0" shadow></a-box>
+  <a-box position="-15 0.62 14.5" width="0.22" height="1.24" depth="0.22" color="#d4c9b0" shadow></a-box>
+  <a-box position=" 15 0.62 14.5" width="0.22" height="1.24" depth="0.22" color="#d4c9b0" shadow></a-box>
+  <a-box position=" 20 0.62 14.5" width="0.22" height="1.24" depth="0.22" color="#d4c9b0" shadow></a-box>
+  <a-box position=" 25 0.62 14.5" width="0.22" height="1.24" depth="0.22" color="#d4c9b0" shadow></a-box>
+  <a-box position=" 30 0.62 14.5" width="0.22" height="1.24" depth="0.22" color="#d4c9b0" shadow></a-box>
+  <a-box position="-22.5 0.82 14.5" width="15" height="0.09" depth="0.09" color="#c4b9a0"></a-box>
+  <a-box position="-22.5 1.05 14.5" width="15" height="0.09" depth="0.09" color="#c4b9a0"></a-box>
+  <a-box position=" 22.5 0.82 14.5" width="15" height="0.09" depth="0.09" color="#c4b9a0"></a-box>
+  <a-box position=" 22.5 1.05 14.5" width="15" height="0.09" depth="0.09" color="#c4b9a0"></a-box>
+
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <!--                  PLAYER CAMERA                           -->
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <a-entity id="player" position="0 1.65 14">
+    <a-camera
+      wasd-controls="acceleration: 28"
+      look-controls="pointerLockEnabled: true"
+      near="0.08"
+      far="350">
+      <a-cursor fuse="false" color="#ffffff" opacity="0.75" scale="0.28 0.28 0.28"></a-cursor>
+    </a-camera>
+  </a-entity>
+
+</a-scene>
+
+<script>
+  // ── Room label system ──
+  const roomZones = [
+    { label: "🏠 Grand Hallway",       xMin: -2.1,  xMax: 2.1,  zMin: -11, zMax: 11   },
+    { label: "🛋️ Living Room",          xMin: -14,   xMax: -2.1, zMin:  0,  zMax: 11   },
+    { label: "🍳 Kitchen & Dining",     xMin: -14,   xMax: -2.1, zMin: -11, zMax:  0   },
+    { label: "🛏️ Master Bedroom",       xMin:  2.1,  xMax: 14,   zMin: -11, zMax:  0   },
+    { label: "📚 Study Room",           xMin:  2.1,  xMax: 14,   zMin:  0,  zMax: 11   },
+    { label: "🏊 Swimming Pool & Deck", xMin: 14,    xMax: 36,   zMin: -10, zMax:  8   },
+    { label: "🌿 Garden",               xMin: -60,   xMax: 60,   zMin: -60, zMax: 60   },
+  ];
+
+  const label   = document.getElementById('room-label');
+  const compass = document.getElementById('compass');
+  let lastLabel = '';
+
+  setInterval(() => {
+    const cam = document.querySelector('[camera]');
+    if (!cam) return;
+    const pos = cam.getAttribute('position') || { x: 0, y: 0, z: 14 };
+    let found = null;
+    for (const zone of roomZones) {
+      if (pos.x >= zone.xMin && pos.x <= zone.xMax &&
+          pos.z >= zone.zMin && pos.z <= zone.zMax) {
+        found = zone.label;
+        break;
+      }
+    }
+    const next = found || "🌅 Outdoors";
+    if (next !== lastLabel) {
+      lastLabel = next;
+      label.textContent = next;
+    }
+    compass.textContent = `📍 x:${pos.x.toFixed(1)}  z:${pos.z.toFixed(1)}`;
+  }, 400);
+</script>
+</body>
+</html>
